@@ -1,5 +1,7 @@
 package org.threads.cinema;
 
+import java.util.Arrays;
+
 /**
  * Hall implementation that protects each seat with its own lock.
  * Group requests (all or nothing). Lock order acquisition, to avoid deadlocks,
@@ -7,7 +9,7 @@ package org.threads.cinema;
  */
 class HallPerSeatLock extends Hall {
     private final boolean orderedGroups;
-    // TODO add your fields here
+    private final Object[] seatLocks;
 
     /**
      * Creates a hall that acquires group locks seat-number ordering.
@@ -23,8 +25,10 @@ class HallPerSeatLock extends Hall {
      */
     HallPerSeatLock(boolean orderedGroups) {
         this.orderedGroups = orderedGroups;
-        // TODO add your code here
-
+        this.seatLocks = new Object[seats.length];
+        for (int i = 0; i < seats.length; i++) {
+            seatLocks[i] = new Object();
+        }
     }
 
     /**
@@ -36,8 +40,12 @@ class HallPerSeatLock extends Hall {
      */
     @Override
     public boolean tryBook(int seatNumber, String customer) {
-        // TODO add your code here
-        return false;
+        if (seatNumber < 0 || seatNumber >= seats.length) {
+            return false;
+        }
+        synchronized (seatLocks[seatNumber]) {
+            return checkAndBook(seats[seatNumber], customer);
+        }
     }
 
     /**
@@ -51,12 +59,39 @@ class HallPerSeatLock extends Hall {
      */
     @Override
     public boolean tryBook(int[] seatsToBook, String customer) {
-        // TODO add your code here
-        // TODO: implement method
-        //       boolean tryBook(int[] seatsToBook, String customer)
-        //       that books ALL seats or NONE.
-        //
-        // TODO: fix the problem by always locking the seat with the smaller number first.
-        return false;
+        if (!validSeatGroup(seatsToBook)) {
+            return false;
+        }
+        int[] order = Arrays.copyOf(seatsToBook, seatsToBook.length);
+        if (orderedGroups) {
+            Arrays.sort(order);
+        }
+        return acquireLocksAndBook(order, 0, customer);
+    }
+
+    /**
+     * Recursively locks the slots in the array {@code order[index..end]},
+     * then checks whether all slots are available (all-or-nothing) and reserves them.
+     */
+    private boolean acquireLocksAndBook(int[] order, int index, String customer) {
+        if (index == order.length) {
+            // All group locks have been acquired: checking whether each slot is free
+            for (int seatNumber : order) {
+                CinemaBooking.sleepMs(1);
+                if (!seats[seatNumber].isFree()) {
+                    return false;
+                }
+            }
+            for (int seatNumber : order) {
+                CinemaBooking.sleepMs(5);
+                seats[seatNumber].book(customer);
+            }
+            return true;
+        }
+
+        int seatNumber = order[index];
+        synchronized (seatLocks[seatNumber]) {
+            return acquireLocksAndBook(order, index + 1, customer);
+        }
     }
 }

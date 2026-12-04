@@ -1,5 +1,8 @@
 package org.threads.cinema;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * Base class for cinema hall implementations.
  * <p>
@@ -48,15 +51,17 @@ abstract class Hall {
      * @return {@code true} if the seat was free and was booked
      */
     protected boolean checkAndBook(Seat seat, String customer) {
-        /* TODO The "check-then-act" sequence shared by all three versions:
-         *   1. simulate a database lookup  (sleep 1 ms)
-         *   2. if the seat is free:
-         *        simulate payment          (sleep 5 ms)
-         *        mark the seat as booked by this customer
-         *        return true
-         *   3. otherwise return false
-         * Use {@code CinemaBooking.sleepMs(1)} to simulate delays
-         */
+        // 1. Simulation of a database call (checking space availability)
+        CinemaBooking.sleepMs(1);
+
+        // Check-then-act without internal synchronisation:
+        // Between isFree() and book(customer), another thread may manage to take the seat.
+        if (seat.isFree()) {
+            // 2. Simulation of payment processing
+            CinemaBooking.sleepMs(5);
+            seat.book(customer);
+            return true;
+        }
         return false;
     }
 
@@ -65,7 +70,7 @@ abstract class Hall {
      * A seat group is considered valid if:
      * <ul>
      *   <li>The array is not {@code null} and has at least one seat.</li>
-     *   <li>All seat numbers are within the valid hall range (0 &lt; seat &lt; seats.length).</li>
+     *   <li>All seat numbers are within the valid hall range (0 &lt;= seat &lt; seats.length).</li>
      *   <li>There are no duplicate seat numbers in the request.</li>
      * </ul>
      *
@@ -73,8 +78,20 @@ abstract class Hall {
      * @return {@code true} if the group is non-empty, in range, and unique
      */
     protected boolean validSeatGroup(int[] seatsToBook) {
-        // TODO implement validation logic
-        return false;
+        if (seatsToBook == null || seatsToBook.length == 0) {
+            return false;
+        }
+        // We use a Set to check for duplicates without modifying the input array
+        Set<Integer> seen = new HashSet<>(seatsToBook.length * 2);
+        for (int seatNumber : seatsToBook) {
+            if (seatNumber < 0 || seatNumber >= seats.length) {
+                return false;
+            }
+            if (!seen.add(seatNumber)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

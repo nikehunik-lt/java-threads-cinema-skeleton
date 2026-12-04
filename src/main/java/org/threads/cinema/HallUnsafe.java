@@ -7,13 +7,28 @@ package org.threads.cinema;
 class HallUnsafe extends Hall {
     @Override
     public boolean tryBook(int seatNumber, String customer) {
-        // TODO: delegate to checkAndBook(...) without any locking
-        return false;
+        if (seatNumber < 0 || seatNumber >= seats.length) {
+            return false;
+        }
+        return checkAndBook(seats[seatNumber], customer);
     }
 
     @Override
     public boolean tryBook(int[] seatsToBook, String customer) {
-        // TODO: implement non-synchronized version
-        return false;
+        if (!validSeatGroup(seatsToBook)) {
+            return false;
+        }
+        // Check all places before booking (without locking: a race condition is possible between the check and the write)
+        for (int seatNumber : seatsToBook) {
+            CinemaBooking.sleepMs(1);
+            if (!seats[seatNumber].isFree()) {
+                return false;
+            }
+        }
+        for (int seatNumber : seatsToBook) {
+            CinemaBooking.sleepMs(5);
+            seats[seatNumber].book(customer);
+        }
+        return true;
     }
 }
